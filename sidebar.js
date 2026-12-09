@@ -16,11 +16,11 @@ function displayMessage(message, isError = false) {
  * Initializes the sidebar by requesting video URL and handling navigation
  */
 function initializeSidebar() {
-    browser.runtime.sendMessage({ action: "getSidebarUrl" })
+    const id = new URL(location.href).searchParams.get('request');
+    browser.runtime.sendMessage({ action: "getSidebarTarget", id })
         .then(response => {
-            if (response && response.videoUrl) {
-                // Redirect the sidebar to Gemini
-                window.location.href = 'https://gemini.google.com/app';
+            if (response && response.url) {
+                location.replace(response.url);
             } else {
                 // Show message if no video URL is available
                 displayMessage('Click the extension icon while on a YouTube video to get started.');
@@ -33,9 +33,8 @@ function initializeSidebar() {
 }
 
 // Initialize sidebar when DOM is ready
-document.addEventListener('DOMContentLoaded', initializeSidebar);
-
-// Also try immediately in case DOMContentLoaded already fired
-if (document.readyState !== 'loading') {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeSidebar, { once: true });
+} else {
     initializeSidebar();
 }

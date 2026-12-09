@@ -75,8 +75,7 @@ The extension requests these Firefox permissions:
 - `contextMenus`: add the right-click thumbnail action.
 - `notifications`: confirm actions and show helpful status messages.
 - `storage`: save your custom prompt template.
-- `webRequest` and `webRequestBlocking`: pass the prepared prompt to Gemini when the sidebar opens.
-- `*://gemini.google.com/*`: open and communicate with Gemini.
+- `https://gemini.google.com/*`: enter and send the prepared prompt in the Gemini page the add-on opens in the sidebar. Each click's prompt can be used once; other Gemini tabs are left alone.
 
 ## Development
 
@@ -94,6 +93,8 @@ The extension requests these Firefox permissions:
 4. Select `manifest.json` from this repository.
 
 ### Validate the extension
+
+The [Firefox sidebar smoke test](.github/skills/summarizer-verify/SKILL.md) exercises the actual address-bar and context-menu actions with an isolated profile and a local provider. Checking a generated summary requires access to Gemini.
 
 The repository does not require a package install for normal development. Use `web-ext` to lint and package the Firefox add-on:
 

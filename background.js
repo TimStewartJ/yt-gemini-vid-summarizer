@@ -1,255 +1,102 @@
-// Store the current video URL for sidebar
-let currentVideoUrl = null;
-// Store the video URL from context menu right-clicks
-let contextVideoUrl = null;
-const GEMINI_PROMPT_HEADER = "X-Firefox-Gemini";
-const GEMINI_APP_URL_PATTERN = "*://gemini.google.com/app*";
-const GEMINI_HEADER_TIMEOUT_MS = 30000;
-let activeGeminiHeaderInjection = null;
-let cachedPromptTemplate = window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
+const GEMINI_URL = "https://gemini.google.com/app";
+const GEMINI_ORIGIN = new URL(GEMINI_URL).origin;
+const pending = new Map();
+const contextVideos = new Map();
+let promptTemplate = window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
 
-refreshCachedPromptTemplate();
-browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "sync" && changes.promptTemplate) {
-    cachedPromptTemplate = changes.promptTemplate.newValue || window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
+browser.storage.sync.get("promptTemplate").then(settings => {
+  promptTemplate = settings.promptTemplate || window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
+}).catch(console.error);
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "sync" && changes.promptTemplate) {
+    promptTemplate = changes.promptTemplate.newValue || window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
   }
 });
 
-/**
- * Updates page action visibility based on whether the tab is on a YouTube video page
- * @param {object} tab - The browser tab object
- */
-function updatePageActionVisibility(tab) {
-  if (tab.url && tab.url.includes('youtube.com/watch')) {
-    browser.pageAction.show(tab.id);
-  } else {
-    browser.pageAction.hide(tab.id);
-  }
+function forget(id) {
+  clearTimeout(pending.get(id)?.timeout);
+  pending.delete(id);
 }
 
-/**
- * Removes a webRequest listener only if it is currently registered
- * @param {function} listener - The listener function to remove
- */
-function removeGeminiHeaderListener(listener) {
-  if (browser.webRequest.onBeforeSendHeaders.hasListener(listener)) {
-    browser.webRequest.onBeforeSendHeaders.removeListener(listener);
-  }
-}
-
-/**
- * Clears the pending Gemini header injection listener and timeout
- */
-function clearPendingGeminiHeaderInjection() {
-  if (!activeGeminiHeaderInjection) {
-    return;
-  }
-
-  clearTimeout(activeGeminiHeaderInjection.timeoutId);
-  removeGeminiHeaderListener(activeGeminiHeaderInjection.listener);
-  activeGeminiHeaderInjection = null;
-}
-
-/**
- * Loads the prompt template cache used during user-action handlers
- */
-function refreshCachedPromptTemplate() {
-  browser.storage.sync.get(['promptTemplate']).then(result => {
-    cachedPromptTemplate = result.promptTemplate || window.EXTENSION_CONSTANTS.DEFAULT_PROMPT;
-  }).catch(error => {
-    console.error('Error loading prompt template:', error);
+function notify(message) {
+  return browser.notifications.create({
+    type: "basic", iconUrl: "icons/icon-48.png", title: "YouTube Summarizer", message
   });
 }
 
-// Listen for page action clicks (extension icon in address bar)
-browser.pageAction.onClicked.addListener((tab) => {
-  // Since page action only shows on YouTube videos, we can assume it's valid
-  currentVideoUrl = tab.url;
-  openGeminiSidebarWithHeader(currentVideoUrl);
-});
-
-// Listen for tab updates to show/hide page action
-browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  // Only process when the URL has changed or page is complete
-  if (changeInfo.url || changeInfo.status === 'complete') {
-    updatePageActionVisibility(tab);
+function summarize(videoUrl, tab) {
+  for (const [id, request] of pending) {
+    if (request.windowId === tab.windowId) forget(id);
   }
-});
-
-// Listen for tab activation to show/hide page action
-browser.tabs.onActivated.addListener((activeInfo) => {
-  browser.tabs.get(activeInfo.tabId).then((tab) => {
-    updatePageActionVisibility(tab);
+  const id = crypto.randomUUID();
+  const panel = browser.runtime.getURL(`sidebar.html?request=${id}`);
+  const target = new URL(GEMINI_URL);
+  target.searchParams.set("yt_summary", id);
+  pending.set(id, {
+    windowId: tab.windowId, target: target.href, panel,
+    prompt: promptTemplate.replaceAll("{videoUrl}", videoUrl),
+    timeout: setTimeout(() => forget(id), 30000)
   });
-});
 
-// Listen for messages from sidebar and content script
-browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "getSidebarUrl") {
-    sendResponse({ videoUrl: currentVideoUrl });
-  } else if (request.action === "setContextVideoUrl") {
-    // Store the video URL from context menu right-click
-    contextVideoUrl = request.videoUrl;
+  // An open sidebar is not reloaded by open(). Give each click its own panel,
+  // and call open synchronously while Firefox still recognizes the user gesture.
+  Promise.all([
+    browser.sidebarAction.setPanel({windowId: tab.windowId, panel}),
+    browser.sidebarAction.open()
+  ]).catch(error => {
+    forget(id);
+    console.error("Could not open the summarizer sidebar:", error);
+    notify("Could not open Gemini. Please choose Summarize with Gemini again.");
+  });
+}
+
+browser.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message.action === "getSidebarTarget") {
+    const request = pending.get(message.id);
+    respond({url: request && sender.url === request.panel ? request.target : null});
+  } else if (message.action === "claimPrompt") {
+    // The Gemini page opened by the sidebar takes its prompt exactly once.
+    const request = pending.get(message.id);
+    const fromGemini = !!sender.url && new URL(sender.url).origin === GEMINI_ORIGIN;
+    if (request && fromGemini) forget(message.id);
+    respond({prompt: request && fromGemini ? request.prompt : null});
+  } else if (message.action === "setContextVideoUrl" && sender.tab) {
+    const url = window.URLUtils.watchUrl(message.videoUrl);
+    if (url) contextVideos.set(sender.tab.id, url);
+    else contextVideos.delete(sender.tab.id);
   }
 });
 
-// Create context menu when extension starts
-browser.runtime.onStartup.addListener(createContextMenu);
-browser.runtime.onInstalled.addListener(createContextMenu);
+function updatePageAction(tab) {
+  if (!(tab.id >= 0)) return; // Zen reports some internal tabs with id -1.
+  if (window.URLUtils.watchUrl(tab.url)) browser.pageAction.show(tab.id);
+  else browser.pageAction.hide(tab.id);
+}
+browser.tabs.onUpdated.addListener((id, change, tab) => {
+  if (change.url) contextVideos.delete(id);
+  if (change.url || change.status === "complete") updatePageAction(tab);
+});
+browser.tabs.onActivated.addListener(({tabId}) => {
+  browser.tabs.get(tabId).then(updatePageAction).catch(console.error);
+});
+browser.tabs.onRemoved.addListener(id => contextVideos.delete(id));
+browser.pageAction.onClicked.addListener(tab => {
+  const url = window.URLUtils.watchUrl(tab.url);
+  if (url) summarize(url, tab);
+});
 
-/**
- * Creates the context menu item for summarizing videos
- */
 function createContextMenu() {
   browser.contextMenus.create({
-    id: "summarize-video",
-    title: "Summarize with Gemini",
-    contexts: ["image", "link", "page"],
+    id: "summarize-video", title: "Summarize with Gemini", contexts: ["image", "link", "page"],
     documentUrlPatterns: ["*://*.youtube.com/*"]
   });
 }
-
-// Handle context menu clicks
+browser.runtime.onStartup.addListener(createContextMenu);
+browser.runtime.onInstalled.addListener(createContextMenu);
 browser.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === "summarize-video") {
-    // Use the stored context video URL if available, otherwise try to extract from the page
-    let videoUrl = contextVideoUrl;
-    
-    // If no context URL stored, try to get it from the content script
-    if (!videoUrl) {
-      browser.tabs.sendMessage(tab.id, { action: 'getContextVideoUrl' })
-        .then(response => {
-          if (response && response.videoUrl) {
-            handleVideoSummarization(response.videoUrl);
-          } else {
-            // Fallback: if we're on a watch page, use the current tab URL
-            if (tab.url && tab.url.includes('youtube.com/watch')) {
-              handleVideoSummarization(tab.url);
-            } else {
-              browser.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon-48.png',
-                title: 'YouTube Summarizer',
-                message: 'Could not detect video URL. Please try right-clicking directly on a video thumbnail.'
-              });
-            }
-          }
-        })
-        .catch(() => {
-          // Content script might not be ready, try current tab URL as fallback
-          if (tab.url && tab.url.includes('youtube.com/watch')) {
-            handleVideoSummarization(tab.url);
-          }
-        });
-    } else {
-      handleVideoSummarization(videoUrl);
-    }
-    
-    // Clear the stored context URL after use
-    contextVideoUrl = null;
-  }
+  if (info.menuItemId !== "summarize-video" || !tab) return;
+  const url = window.URLUtils.watchUrl(info.linkUrl) || contextVideos.get(tab.id) || window.URLUtils.watchUrl(tab.url);
+  contextVideos.delete(tab.id);
+  if (url) summarize(url, tab);
+  else notify("Right-click a YouTube video link or thumbnail to summarize it.");
 });
-
-/**
- * Handles the video summarization process
- * @param {string} videoUrl - The YouTube video URL to summarize
- */
-function handleVideoSummarization(videoUrl) {
-  // Set the current video URL for the sidebar
-  currentVideoUrl = videoUrl;
-
-  openGeminiSidebarWithHeader(videoUrl);
-
-  // Show a notification to confirm the action
-  browser.notifications.create({
-    type: 'basic',
-    iconUrl: 'icons/icon-48.png',
-    title: 'YouTube Summarizer',
-    message: 'Opening Gemini to summarize the video...'
-  });
-}
-
-/**
- * Prepares Gemini prompt injection before opening the sidebar
- * @param {string} videoUrl - The YouTube video URL to summarize
- */
-function openGeminiSidebarWithHeader(videoUrl) {
-  prepareGeminiWithHeader(videoUrl);
-  browser.sidebarAction.open().catch(error => {
-    console.error('Error opening Gemini sidebar:', error);
-  });
-}
-
-/**
- * Sets up the webRequest listener for Gemini requests with the given prompt
- * @param {string} promptText - The prompt text to include in the header
- */
-function setupGeminiListener(promptText) {
-  clearPendingGeminiHeaderInjection();
-
-  // Encode the prompt as URI component to handle newlines and special characters
-  const encodedPrompt = encodeURIComponent(promptText);
-
-  const listener = function(details) {
-    if (!isGeminiAppNavigation(details)) {
-      return;
-    }
-
-    clearPendingGeminiHeaderInjection();
-
-    const requestHeaders = (details.requestHeaders || [])
-      .filter(header => header.name.toLowerCase() !== GEMINI_PROMPT_HEADER.toLowerCase());
-
-    requestHeaders.push({
-      name: GEMINI_PROMPT_HEADER,
-      value: encodedPrompt
-    });
-
-    return {requestHeaders};
-  };
-
-  // Add the listener for Gemini requests
-  browser.webRequest.onBeforeSendHeaders.addListener(
-    listener,
-    {
-      urls: [GEMINI_APP_URL_PATTERN],
-      types: ["main_frame"]
-    },
-    ["blocking", "requestHeaders"]
-  );
-
-  const injection = {
-    listener,
-    timeoutId: setTimeout(() => {
-      if (activeGeminiHeaderInjection === injection) {
-        clearPendingGeminiHeaderInjection();
-      }
-    }, GEMINI_HEADER_TIMEOUT_MS)
-  };
-
-  activeGeminiHeaderInjection = injection;
-}
-
-/**
- * Checks whether a request is the Gemini app navigation that should receive the prompt header
- * @param {object} details - webRequest request details
- * @returns {boolean}
- */
-function isGeminiAppNavigation(details) {
-  if (!details.url || (details.type && details.type !== "main_frame")) {
-    return false;
-  }
-
-  const url = new URL(details.url);
-  return url.hostname === "gemini.google.com" &&
-    (url.pathname === "/app" || url.pathname.startsWith("/app/"));
-}
-
-/**
- * Sets up header injection for Gemini requests from the sidebar
- * @param {string} videoUrl - The YouTube video URL to include in the prompt
- */
-function prepareGeminiWithHeader(videoUrl) {
-  const promptText = cachedPromptTemplate.replace('{videoUrl}', videoUrl);
-  setupGeminiListener(promptText);
-}
