@@ -40,24 +40,27 @@
     }
   },
   "background": {
-    "scripts": ["constants.js", "background.js"],
+    "scripts": ["constants.js", "content-scripts/url-utils.js", "background.js"],
     "persistent": true
   },
   "permissions": [
     "activeTab",
     "tabs",
-    "webRequest",
-    "webRequestBlocking",
     "notifications",
     "contextMenus",
     "storage",
-    "*://gemini.google.com/*"
+    "https://gemini.google.com/*"
   ],
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
   },
   "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content-scripts/gemini-submit.js"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["*://*.youtube.com/*"],
       "js": [
