@@ -1,14 +1,13 @@
 /**
  * Content script for detecting right-clicks on YouTube video thumbnails
- * and extracting video URLs for the context menu functionality
- * 
- * This file serves as the main entry point and coordinates the various modules:
- * - URL utilities for video ID extraction and URL handling
+ * and extracting video URLs and titles for the context menu functionality.
  */
 
 document.addEventListener('contextmenu', event => {
+    const context = window.URLUtils.findVideoContextFromElement(event.target);
     browser.runtime.sendMessage({
-        action: 'setContextVideoUrl',
-        videoUrl: window.URLUtils.findVideoUrlFromElement(event.target)
+        action: 'setContextVideo',
+        videoUrl: context.url,
+        videoTitle: context.title
     }).catch(console.error);
 }, true);

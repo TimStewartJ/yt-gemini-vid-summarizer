@@ -28,9 +28,9 @@ A focused Firefox add-on that opens Gemini in the sidebar with a YouTube video U
 
 ## What it does
 
-- Opens Gemini in Firefox's sidebar from a YouTube video page.
-- Lets you right-click YouTube thumbnails and summarize videos without opening them first.
-- Adds the selected YouTube URL to a customizable prompt template.
+- Opens a clean 3-way **Level of Detail** selector (**Brief**, **Standard**, **Deep**) in Firefox's sidebar before sending to Gemini.
+- Works from both the address-bar icon on YouTube video pages and right-clicking thumbnails or links anywhere on YouTube.
+- Ships three grounded default prompts tailored to each detail level, all customizable independently in Options.
 - Leaves YouTube alone: it does not mark videos as watched, click YouTube controls, or change your recommendations.
 
 ## Install
@@ -45,20 +45,19 @@ Install the listed version from Mozilla Add-ons:
 
 1. Open a YouTube video in Firefox.
 2. Click the extension icon in the address bar.
-3. Gemini opens in the sidebar with the video URL included in the summary prompt.
+3. Pick **Brief**, **Standard**, or **Deep** in the sidebar to open Gemini and send that level's prompt.
 
 ### From a YouTube thumbnail
 
-1. Right-click a YouTube video thumbnail.
+1. Right-click a YouTube video thumbnail or link.
 2. Choose **Summarize with Gemini**.
-3. The sidebar opens with Gemini ready to summarize that video.
+3. Pick a detail level in the sidebar to open Gemini and summarize that video.
 
-### Customize the prompt
+### Customize the prompts
 
-1. Open `about:addons`.
-2. Find **YouTube Video Summarizer with Gemini**.
-3. Open **Options**.
-4. Edit the prompt template. Use `{videoUrl}` where the YouTube URL should be inserted.
+1. Click **Customize prompts** at the bottom of the sidebar (or open `about:addons` → **YouTube Video Summarizer with Gemini** → **Options**).
+2. Switch between the **Brief**, **Standard**, and **Deep** tabs.
+3. Edit any prompt template using `{videoUrl}` where the YouTube URL should be inserted, then click **Save changes**.
 
 ## Privacy
 
@@ -94,7 +93,13 @@ The extension requests these Firefox permissions:
 
 ### Validate the extension
 
-The [Firefox sidebar smoke test](.github/skills/summarizer-verify/SKILL.md) exercises the actual address-bar and context-menu actions with an isolated profile and a local provider. Checking a generated summary requires access to Gemini.
+Run the full zero-footprint test suite (unit tests + isolated Playwright Firefox E2E with sidebar open and closed, requiring no full Firefox installation, no `geckodriver`, and no contact with your personal browser):
+
+```bash
+node .github/skills/summarizer-verify/run-all.mjs
+```
+
+See the [Firefox sidebar verification guide](.github/skills/summarizer-verify/SKILL.md) for options such as dark-mode runs and UI screenshot capture. Checking a live generated summary requires access to Gemini.
 
 The repository does not require a package install for normal development. Use `web-ext` to lint and package the Firefox add-on:
 
@@ -106,11 +111,13 @@ npx --yes web-ext@latest build --source-dir=. --artifacts-dir=./dist --ignore-fi
 ### Project structure
 
 - `manifest.json`: Firefox WebExtension manifest and permissions.
-- `background.js`: page action, context menu, sidebar opening, and Gemini prompt handoff.
-- `content.js`: YouTube page integration for thumbnail/right-click detection.
-- `content-scripts/url-utils.js`: YouTube video URL parsing helpers.
-- `sidebar.html` and `sidebar.js`: lightweight sidebar handoff page.
-- `options.html` and `options.js`: prompt template settings.
+- `constants.js`: detail level definitions, three built-in prompts, and storage helpers.
+- `background.js`: page action, context menu, two-phase sidebar selection state machine, and single-use Gemini prompt handoff.
+- `content.js`: YouTube page integration for thumbnail/right-click URL and title detection.
+- `content-scripts/url-utils.js`: YouTube video URL parsing and title cleanup helpers.
+- `content-scripts/gemini-submit.js`: claims and submits the one-time prompt in the Gemini sidebar page.
+- `sidebar.html` and `sidebar.js`: 3-way Level of Detail selector sidebar UI.
+- `options.html` and `options.js`: 3-tab prompt customization settings.
 
 ## Release workflow
 
