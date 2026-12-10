@@ -225,7 +225,12 @@ user_pref("layout.css.prefers-color-scheme.content-override", ${darkTheme ? 0 : 
   ], {
     windowsHide: true,
     stdio: "ignore",
-    env: { ...process.env, MOZ_NO_REMOTE: "1", MOZ_DISABLE_LAUNCHER_PROCESS: "1" }
+    env: {
+      ...process.env,
+      MOZ_NO_REMOTE: "1",
+      MOZ_DISABLE_LAUNCHER_PROCESS: "1",
+      MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1"
+    }
   });
 
   let client = null;
