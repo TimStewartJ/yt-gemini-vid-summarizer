@@ -69,6 +69,17 @@ jobs:
           exit 1
         fi
         
+    - name: Run unit tests
+      run: node --test .github/tests/extension.test.mjs
+
+    - name: Install isolated test Firefox
+      run: npx --yes playwright@latest install firefox
+
+    - name: Run isolated Firefox E2E smoke tests
+      run: |
+        node .github/skills/summarizer-verify/smoke.mjs
+        START_CLOSED=1 node .github/skills/summarizer-verify/smoke.mjs
+
     - name: Lint extension
       run: |
         echo "Running web-ext lint..."

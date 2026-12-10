@@ -69,11 +69,13 @@
   }
 
   async function run() {
-    const reply = await browser.runtime.sendMessage({action: "claimPrompt", id});
-    if (!reply || !reply.prompt) return;
+    const check = await browser.runtime.sendMessage({action: "checkPendingPrompt", id});
+    if (!check || !check.valid) return;
     const editor = await waitFor(findEditor, 30000);
     if (!editor) return status("prompt box not found");
     if (conversationStarted()) return status("conversation already started");
+    const reply = await browser.runtime.sendMessage({action: "claimPrompt", id});
+    if (!reply || !reply.prompt) return;
     const how = enter(editor, reply.prompt);
     if (!how) return status("prompt could not be entered");
     const send = await waitFor(findSend, 10000);

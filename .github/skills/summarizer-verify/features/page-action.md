@@ -1,3 +1,3 @@
 # Address-bar summaries
 
-On a YouTube watch page, click **Summarize with Gemini** in the address bar. In the smoke test the newly installed sidebar is already open. Click for video A, then for B in the same window. The receiver must get A then B, once each, without playlist parameters. Opening the provider independently must not send another prompt.
+On a YouTube watch page, click **Summarize with Gemini** in the address bar. The sidebar opens into the 3-way detail selector (**Brief**, **Standard**, **Deep**) showing the cleaned video title and canonical URL without sending anything yet. Choosing a level immediately navigates to Gemini and submits that level's prompt, remembering the level as **Last used** for the next click. Switching videos and clicking again before choosing replaces the pending selection so the abandoned video never sends. Opening the provider independently or with an unknown/replayed request ID must not send a prompt.

@@ -1,3 +1,3 @@
 # Custom prompts
 
-In the extension's options, edit **Custom Prompt Template** and press **Save Settings**. The smoke test saves a multiline template with an accent and two `{videoUrl}` placeholders. The next context-menu summary must contain the exact text with both placeholders replaced.
+In the extension's options (`options.html`), switch between the **Brief**, **Standard**, and **Deep** tabs to inspect, edit, or reset each level's prompt template independently. Saving requires `{videoUrl}` in every template and stores customized levels under separate sync keys (`prompt_brief`, `prompt_standard`, `prompt_deep`). The smoke test verifies missing `{videoUrl}` rejection, saves a multiline custom template with an accent and two `{videoUrl}` placeholders on **Standard**, and confirms the next context-menu summary shows **Custom prompt** in the sidebar and submits the exact saved text with both placeholders replaced.

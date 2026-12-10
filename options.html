@@ -1,136 +1,350 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>YouTube Summarizer Settings</title>
     <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #f8f9fb;
+            --surface: #ffffff;
+            --surface-subtle: #f1f3f7;
+            --border: #dde2ea;
+            --border-subtle: #e7ebf0;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --btn-primary-bg: #2563eb;
+            --btn-primary-hover: #1d4ed8;
+            --accent-soft: #e8f0fe;
+            --accent-ink: #1d4ed8;
+            --ink: #141820;
+            --ink-muted: #5a6475;
+            --success-bg: #ecfdf3;
+            --success-ink: #166534;
+            --success-border: #bbf7d0;
+            --error-bg: #fef2f2;
+            --error-ink: #991b1b;
+            --error-border: #fecaca;
+            --bar-track: #d5dce7;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #181a21;
+                --surface: #222530;
+                --surface-subtle: #1c1f29;
+                --border: #34394a;
+                --border-subtle: #2a2e3c;
+                --accent: #60a5fa;
+                --accent-hover: #3b82f6;
+                --btn-primary-bg: #2563eb;
+                --btn-primary-hover: #3b82f6;
+                --accent-soft: rgba(96, 165, 250, 0.16);
+                --accent-ink: #93c5fd;
+                --ink: #f1f3f8;
+                --ink-muted: #9ba4b5;
+                --success-bg: rgba(34, 197, 94, 0.14);
+                --success-ink: #86efac;
+                --success-border: rgba(34, 197, 94, 0.35);
+                --error-bg: rgba(248, 113, 113, 0.14);
+                --error-ink: #fca5a5;
+                --error-border: rgba(248, 113, 113, 0.35);
+                --bar-track: #3b4154;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            max-width: 600px;
-            margin: 40px auto;
-            padding: 20px;
-            line-height: 1.6;
-            color: #333;
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
         }
-        
+
+        [hidden] {
+            display: none !important;
+        }
+
+        .page {
+            max-width: 720px;
+            margin: 36px auto;
+            padding: 0 20px 40px;
+        }
+
+        header {
+            margin-bottom: 20px;
+        }
+
         h1 {
-            color: #2c3e50;
-            border-bottom: 2px solid #3498db;
-            padding-bottom: 10px;
-        }
-        
-        .setting-group {
-            margin-bottom: 30px;
-            padding: 20px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            background-color: #f9f9f9;
-        }
-        
-        label {
-            display: block;
+            margin: 0 0 4px;
+            font-size: 22px;
             font-weight: 600;
-            margin-bottom: 8px;
-            color: #2c3e50;
+            letter-spacing: -0.01em;
         }
-        
+
+        .subtitle {
+            margin: 0;
+            color: var(--ink-muted);
+            font-size: 13.5px;
+        }
+
+        .legacy-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            font-size: 13px;
+        }
+
+        .legacy-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .tab-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            padding: 8px;
+            background: var(--surface-subtle);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .tab-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 12px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--ink-muted);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .tab-button:hover {
+            color: var(--ink);
+        }
+
+        .tab-button[aria-selected="true"] {
+            background: var(--surface);
+            color: var(--ink);
+            border-color: var(--border);
+        }
+
+        .tab-button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .tab-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .editor-panel {
+            padding: 18px;
+        }
+
+        .editor-meta {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .editor-label {
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        .editor-badge {
+            font-size: 12px;
+            color: var(--ink-muted);
+        }
+
         textarea {
             width: 100%;
-            min-height: 100px;
-            padding: 12px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 14px;
-            box-sizing: border-box;
+            min-height: 300px;
+            padding: 13px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.55;
             resize: vertical;
         }
-        
+
         textarea:focus {
             outline: none;
-            border-color: #3498db;
-            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px var(--accent-soft);
         }
-        
+
         .help-text {
+            margin: 8px 0 0;
+            font-size: 12.5px;
+            color: var(--ink-muted);
+        }
+
+        code {
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: var(--surface-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             font-size: 12px;
-            color: #666;
-            margin-top: 5px;
         }
-        
-        .button-group {
-            margin-top: 20px;
+
+        .actions {
             display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
             gap: 10px;
+            margin-top: 16px;
         }
-        
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
         button {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 4px;
-            font-size: 14px;
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--ink);
+            font: inherit;
+            font-size: 13.5px;
+            font-weight: 500;
             cursor: pointer;
-            transition: background-color 0.2s;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
         }
-        
+
+        button:hover {
+            background: var(--surface-subtle);
+        }
+
+        button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
         .btn-primary {
-            background-color: #3498db;
-            color: white;
+            background: var(--btn-primary-bg);
+            border-color: var(--btn-primary-bg);
+            color: #ffffff;
         }
-        
+
         .btn-primary:hover {
-            background-color: #2980b9;
+            background: var(--btn-primary-hover);
+            border-color: var(--btn-primary-hover);
         }
-        
-        .btn-secondary {
-            background-color: #95a5a6;
-            color: white;
+
+        .btn-danger {
+            color: var(--error-ink);
+            border-color: var(--error-border);
         }
-        
-        .btn-secondary:hover {
-            background-color: #7f8c8d;
-        }
-        
+
         .status-message {
-            padding: 10px;
-            border-radius: 4px;
-            margin-top: 10px;
-            display: none;
+            margin-top: 14px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            border: 1px solid transparent;
         }
-        
+
         .status-success {
-            background-color: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
+            background: var(--success-bg);
+            color: var(--success-ink);
+            border-color: var(--success-border);
         }
-        
+
         .status-error {
-            background-color: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
+            background: var(--error-bg);
+            color: var(--error-ink);
+            border-color: var(--error-border);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .tab-button,
+            button {
+                transition: none;
+            }
         }
     </style>
 </head>
 <body>
-    <h1>🎥 YouTube Summarizer Settings</h1>
-    
-    <div class="setting-group">
-        <label for="promptTemplate">Custom Prompt Template:</label>
-        <textarea id="promptTemplate" placeholder="Enter your custom prompt template here..."></textarea>
-        <div class="help-text">
-            Use <strong>{videoUrl}</strong> as a placeholder for the YouTube video URL.<br>
-            Example: "Please analyze and summarize this YouTube video: {videoUrl}"<br>
-            Leave empty to use the default prompt.
-        </div>
-    </div>
-    
-    <div class="button-group">
-        <button id="saveButton" class="btn-primary">Save Settings</button>
-        <button id="resetButton" class="btn-secondary">Reset to Default</button>
-    </div>
-    
-    <div id="statusMessage" class="status-message" aria-live="polite"></div>
-    
+    <main class="page">
+        <header>
+            <h1>YouTube Summarizer</h1>
+            <p class="subtitle">Customize the prompt used for each detail level in the sidebar.</p>
+        </header>
+
+        <section id="legacyBanner" class="legacy-banner" hidden>
+            <span>A custom prompt from an earlier version was found.</span>
+            <div class="legacy-actions">
+                <button id="applyLegacyButton" type="button">Load into current level</button>
+                <button id="dismissLegacyButton" type="button">Dismiss</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <div id="levelTabs" class="tab-bar" role="tablist" aria-label="Detail levels"></div>
+
+            <div class="editor-panel" role="tabpanel">
+                <div class="editor-meta">
+                    <label id="editorLabel" class="editor-label" for="promptTemplate"></label>
+                    <span id="editorBadge" class="editor-badge"></span>
+                </div>
+                <textarea id="promptTemplate" spellcheck="true"></textarea>
+                <p class="help-text">
+                    Include <code>{videoUrl}</code> where the YouTube video URL should appear.
+                </p>
+
+                <div class="actions">
+                    <div class="button-group">
+                        <button id="saveButton" type="button" class="btn-primary">Save changes</button>
+                        <button id="resetLevelButton" type="button">Reset this level</button>
+                    </div>
+                    <button id="resetAllButton" type="button">Reset all</button>
+                </div>
+
+                <div id="statusMessage" class="status-message" aria-live="polite" hidden></div>
+            </div>
+        </section>
+    </main>
+
     <script src="constants.js"></script>
     <script src="options.js"></script>
 </body>
